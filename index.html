@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Secure Payment — Example</title>
+  <style>
+    body { font-family: system-ui, Arial; padding: 24px; max-width: 900px; margin: auto; }
+    .card { border: 1px solid #ddd; padding: 16px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.05);}    
+    label { display:block; margin: 8px 0 4px; }
+    input[type=text], input[type=number] { width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; }
+    button { padding:10px 16px; border-radius:8px; border:0; background:#1a73e8; color:white; cursor:pointer; }
+    #consentModal { position:fixed; inset:0; background:rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; }
+    #consentBox { background:white; padding:18px; border-radius:8px; width:90%; max-width:520px; box-shadow:0 10px 30px rgba(0,0,0,0.2); }
+    video { width:100%; max-height:360px; background:#000; border-radius:6px; }
+    .muted { color:#666; font-size:0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Secure Payment</h1>
+
+  <div class="card">
+    <form id="paymentForm" onsubmit="return false;">
+      <label for="name">Name on card</label>
+      <input id="name" name="name" type="text" required />
+
+      <label for="card">Card number</label>
+      <input id="card" name="card" type="text" inputmode="numeric" required />
+
+      <label for="amount">Amount (INR)</label>
+      <input id="amount" name="amount" type="number" value="499" required />
+
+      <p class="muted">We request your location and a camera selfie only if you opt-in to identity verification. You can proceed with payment without enabling them.</p>
+
+      <div style="display:flex; gap:10px; margin-top:12px;">
+        <button id="payBtn">Pay Securely</button>
+        <button id="verifyBtn" type="button">Pay & Verify (optional)</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="consentModal" style="display:none;">
+    <div id="consentBox">
+      <h3>Request to access location & camera</h3>
+      <p>To verify your identity and reduce fraud we request permission to:</p>
+      <ul>
+        <li>Access your device location.</li>
+        <li>Access your front camera to capture a selfie for identity verification.</li>
+      </ul>
+      <p class="muted">We will only collect these if you explicitly consent.</p>
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button id="consentAllow">Allow & Continue</button>
+        <button id="consentDeny">Decline</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cameraCard" class="card" style="display:none; margin-top:14px;">
+    <h3>Camera Preview</h3>
+    <video id="video" autoplay playsinline></video>
+    <div style="margin-top:10px;">
+      <button id="captureBtn">Capture selfie & complete payment</button>
+      <button id="cancelCamera">Cancel verification</button>
+    </div>
+  </div>
+
+  <script>
+    const consentModal = document.getElementById('consentModal');
+    const consentAllow = document.getElementById('consentAllow');
+    const consentDeny = document.getElementById('consentDeny');
+    const verifyBtn = document.getElementById('verifyBtn');
+    const payBtn = document.getElementById('payBtn');
+    const cameraCard = document.getElementById('cameraCard');
+    const videoEl = document.getElementById('video');
+    const captureBtn = document.getElementById('captureBtn');
+    const cancelCamera = document.getElementById('cancelCamera');
+
+    payBtn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      alert('Payment submitted (without verification).');
+    });
+
+    verifyBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      consentModal.style.display = 'flex';
+    });
+
+    consentDeny.addEventListener('click', () => {
+      consentModal.style.display = 'none';
+      alert('Verification declined.');
+    });
+
+    consentAllow.addEventListener('click', async () => {
+      consentModal.style.display = 'none';
+      try {
+        const geo = await requestLocation();
+        window._consentGeo = geo;
+        await startCameraPreview();
+      } catch (err) {
+        console.error(err);
+        alert('Could not access permissions.');
+      }
+    });
+
+    function requestLocation() {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) return reject(new Error('Geolocation not supported'));
+        navigator.geolocation.getCurrentPosition(
+          pos => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+          err => reject(err)
+        );
+      });
+    }
+
+    let stream = null;
+    async function startCameraPreview() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio:false });
+        videoEl.srcObject = stream;
+        cameraCard.style.display = 'block';
+      } catch (e) { throw e; }
+    }
+
+    captureBtn.addEventListener('click', () => {
+      alert('Verification data would be sent to the server here.');
+    });
+
+    cancelCamera.addEventListener('click', () => {
+      if (stream) stream.getTracks().forEach(t=>t.stop());
+      cameraCard.style.display = 'none';
+      alert('Verification cancelled.');
+    });
+  </script>
+</body>
+</html>
